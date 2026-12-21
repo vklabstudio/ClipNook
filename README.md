@@ -1,8 +1,17 @@
 # ClipNook
 
-A small native Swift clipboard history app for macOS 13 or later.
+ClipNook is a local clipboard manager for macOS 13 or later. Find a past copy from the menu bar, retrieve the latest text from the right edge, or drag a saved image back into your work.
 
-Move ClipNook.app into Applications, then reopen it at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
+- **Quick Copy** previews the newest text from a small tab on the right edge.
+- **Image Shelf** captures and reuses PNG and JPEG images up to 1 MB each.
+- **Search and filters** help you find text, links, prompts, pinned clips, and possible credentials.
+- **Local storage** keeps text history and the image shelf on your Mac.
+
+## Getting started
+
+For v1.1, use the source archive on [GitHub Releases](https://github.com/vklabstudio/ClipNook/releases) or check out the `v1.1` tag, then follow [Build locally](#build-locally).
+
+Move the built ClipNook.app into Applications, then reopen it at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
 
 Hover the faint clipboard tab on the right edge to preview only the newest recorded clip. Hover the preview to reveal Copy. Click the preview to copy and close it, then paste with ⌘V. The tab shows “No recent clip” until a new clip is recorded or you copy from the menu-bar history. Full history keeps the copied item. Moving away or clicking anywhere outside the preview dismisses it. For a sensitive clip, the preview shows a masked status and copying stays in the menu-bar history.
 
@@ -34,4 +43,11 @@ Right-click or Control-click the menu-bar icon for Settings, Check for Updates, 
 
 ## Build locally
 
-Install the Xcode command-line tools and run `./build.sh`. The ad-hoc-signed app is written to `build/ClipNook.app` for the Mac's current architecture. The project has no third-party dependencies.
+Install the Xcode Command Line Tools, then run these commands from the source folder.
+
+```sh
+./build.sh
+open build/ClipNook.app
+```
+
+The script builds an ad-hoc-signed app for the current Mac’s architecture. It uses Apple frameworks and has no third-party dependencies.
