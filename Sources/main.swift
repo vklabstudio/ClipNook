@@ -577,18 +577,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
             let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
-            self?.dismissQuickCopyIfOutside(point)
+            self?.dismissWindowsOutside(point)
             return event
         }
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
-            self?.dismissQuickCopyIfOutside(NSEvent.mouseLocation)
+            self?.dismissWindowsOutside(NSEvent.mouseLocation)
         }
     }
 
-    private func dismissQuickCopyIfOutside(_ point: NSPoint) {
-        guard let panel, panel.isVisible, !panel.frame.contains(point) else { return }
-        panel.orderOut(nil)
-        edgeLeft = nil
+    private func dismissWindowsOutside(_ point: NSPoint) {
+        if let panel, panel.isVisible, !panel.frame.contains(point) {
+            panel.orderOut(nil)
+            edgeLeft = nil
+        }
+
+        if popover.isShown,
+           let window = popover.contentViewController?.view.window,
+           !window.frame.contains(point), !statusButtonContains(point) {
+            popover.performClose(nil)
+        }
+
+        for window in [aboutWindow, settingsWindow].compactMap({ $0 }) {
+            if window.isVisible, !window.frame.contains(point) {
+                window.orderOut(nil)
+            }
+        }
+    }
+
+    private func statusButtonContains(_ point: NSPoint) -> Bool {
+        guard let button = statusItem?.button, let window = button.window else { return false }
+        return window.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
