@@ -475,11 +475,43 @@ final class EdgePanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
+struct SideClipSettings: View {
+    @ObservedObject var history: History
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle("Record clipboard history", isOn: $history.recording)
+            Toggle("Open on right-edge hover", isOn: $history.edgeEnabled)
+        }
+        .padding(20)
+        .frame(width: 330, alignment: .leading)
+    }
+}
+
+private struct GitHubRelease: Decodable {
+    let tag_name: String
+    let html_url: URL
+}
+
+func releaseVersion(_ tag: String) -> [Int]? {
+    let version = tag.hasPrefix("v") ? tag.dropFirst() : tag[...]
+    let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+    guard (1...3).contains(parts.count) else { return nil }
+    let numbers = parts.compactMap { part -> Int? in
+        guard !part.isEmpty, part.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return Int(part)
+    }
+    guard numbers.count == parts.count else { return nil }
+    return numbers + Array(repeating: 0, count: 3 - numbers.count)
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let history = History()
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var aboutWindow: NSWindow?
+    private var settingsWindow: NSWindow?
+    private var checkingForUpdates = false
     private var panel: EdgePanel?
     private var handle: NSPanel?
     private var timer: Timer?
@@ -494,7 +526,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = item
         item.button?.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "SideClip")
         item.button?.target = self
-        item.button?.action = #selector(togglePopover)
+        item.button?.action = #selector(statusItemClicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: ClipboardView(history: history, showAbout: { [weak self] in self?.showAbout() }) { [weak self] in
@@ -515,6 +548,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    @objc private func statusItemClicked() {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            showStatusMenu()
+        } else {
+            togglePopover()
+        }
+    }
+
+    private func showStatusMenu() {
+        guard let button = statusItem?.button else { return }
+        popover.performClose(nil)
+        panel?.orderOut(nil)
+        let menu = NSMenu()
+        let actions: [(String, Selector, String)] = [
+            ("Settings…", #selector(showSettings), ","),
+            ("Check for Updates…", #selector(checkForUpdates), ""),
+            ("About SideClip", #selector(showAbout), ""),
+            ("Quit SideClip", #selector(quit), "q")
+        ]
+        for (title, action, shortcut) in actions {
+            if action == #selector(quit) { menu.addItem(.separator()) }
+            menu.addItem(withTitle: title, action: action, keyEquivalent: shortcut).target = self
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: button.bounds.minY), in: button)
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    @objc private func showSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 330, height: 115),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "SideClip Settings"
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: SideClipSettings(history: history))
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func checkForUpdates() {
+        guard !checkingForUpdates else { return }
+        guard let feed = Bundle.main.object(forInfoDictionaryKey: "SideClipReleaseFeedURL") as? String,
+              let url = URL(string: feed), url.scheme == "https", url.host == "api.github.com" else {
+            showUpdateMessage("Updates are unavailable", "This build has no GitHub release feed configured.")
+            return
+        }
+        checkingForUpdates = true
+        URLSession.shared.dataTask(with: url) { [weak self] data, response, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.checkingForUpdates = false
+                guard let response = response as? HTTPURLResponse else {
+                    self.showUpdateMessage("Update check failed", "Check your connection and try again.")
+                    return
+                }
+                if response.statusCode == 404 {
+                    self.showUpdateMessage("No public release found", "Check again once a release is published.")
+                    return
+                }
+                guard response.statusCode == 200, let data,
+                      let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
+                      let latest = releaseVersion(release.tag_name),
+                      let current = releaseVersion(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                else {
+                    self.showUpdateMessage("Update check failed", "The release feed could not be read.")
+                    return
+                }
+                if current.lexicographicallyPrecedes(latest) {
+                    self.showUpdateMessage("Update available", "SideClip \(release.tag_name) is available.", releaseURL: release.html_url)
+                } else {
+                    self.showUpdateMessage("You’re up to date", "SideClip is on the latest available version.")
+                }
+            }
+        }.resume()
+    }
+
+    private func showUpdateMessage(_ title: String, _ detail: String, releaseURL: URL? = nil) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: "OK")
+        if releaseURL?.scheme == "https", releaseURL?.host == "github.com" {
+            alert.addButton(withTitle: "View Release")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertSecondButtonReturn, let releaseURL {
+            NSWorkspace.shared.open(releaseURL)
+        }
+    }
+
     @objc private func togglePopover() {
         if popover.isShown {
             popover.performClose(nil)
@@ -523,7 +652,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func showAbout() {
+    @objc private func showAbout() {
         popover.performClose(nil)
         panel?.orderOut(nil)
         let window = aboutWindow ?? NSWindow(

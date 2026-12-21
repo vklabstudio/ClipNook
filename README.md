@@ -16,6 +16,10 @@ SideClip classifies clips on the Mac with local rules. It recognizes links, prom
 
 Sensitive rows are masked, omitted from text search, and kept in memory until cleared, evicted or the app quits. Copying them asks for confirmation. On upgrade, existing clips are reclassified and sensitive matches are removed from the current saved history. These rules can flag ordinary IDs and miss passwords or tokens that use other formats.
 
+## Menu-bar commands
+
+Right-click or Control-click the menu-bar icon for Settings, Check for Updates, About SideClip, and Quit SideClip. The local build reports that updates are unavailable until a release feed is configured. For distribution, set the Info.plist string `SideClipReleaseFeedURL` to the public GitHub repository’s latest-release API URL.
+
 ## Build locally
 
 Install the Xcode command-line tools and run `./build.sh`. The ad-hoc-signed app is written to `build/SideClip.app` for the Mac's current architecture. The project has no third-party dependencies.
