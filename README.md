@@ -9,11 +9,13 @@ ClipNook is a local clipboard manager for macOS 13 or later. Find a past copy fr
 
 ## Getting started
 
-**[Download ClipNook 1.1 for macOS](https://github.com/vklabstudio/ClipNook/releases/download/v1.1/ClipNook-v1.1-macOS-universal.zip)** (Apple Silicon and Intel, macOS 13+).
+**[Download ClipNook 1.1 for macOS (DMG)](https://github.com/vklabstudio/ClipNook/releases/download/v1.1/ClipNook-v1.1-macOS-universal.dmg)** (Apple Silicon and Intel, macOS 13+).
 
-1. Unzip the download.
-2. Move ClipNook.app into Applications.
-3. Open ClipNook from Applications or Spotlight.
+1. Open the downloaded DMG.
+2. Drag ClipNook onto the Applications folder shortcut.
+3. Eject the disk image and open ClipNook from Applications or Spotlight.
+
+[ZIP download](https://github.com/vklabstudio/ClipNook/releases/download/v1.1/ClipNook-v1.1-macOS-universal.zip) is also available.
 
 The app is ad-hoc signed and has not been notarized by Apple. macOS may block first launch. See [Apple's guidance on opening downloaded apps](https://support.apple.com/en-us/102445). If you prefer to compile from the source, see [Build locally](#build-locally).
 
