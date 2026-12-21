@@ -8,7 +8,13 @@ Hover the faint clipboard tab on the right edge to preview only the newest recor
 
 Use search or the All, Text, Links, Prompts, Sensitive, and Pinned filters to find a clip. The settings menu controls recording and right-edge activation. Pausing skips new copies and preserves saved items. Clear History removes all saved clips, including pins.
 
-ClipNook saves up to 100 unique plain-text clips on this Mac, including links. Pins are protected from automatic eviction. Each clip can contain up to 64 KiB of UTF-8 text. Images, files and formatting are outside this version. ClipNook skips common sensitive and temporary clipboard markers. Sensitive text without those markers can still be recorded, so pause recording before copying it. macOS may ask for clipboard access.
+ClipNook saves up to 100 unique plain-text clips on this Mac, including links. Pins are protected from automatic eviction. Each clip can contain up to 64 KiB of UTF-8 text. Images are stored separately in Image Shelf. Other file types and rich text formatting are outside this version. ClipNook skips common sensitive and temporary clipboard markers. Sensitive text without those markers can still be recorded, so pause recording before copying it. macOS may ask for clipboard access.
+
+## Image Shelf
+
+Click **Images** in the menu-bar popover to see image thumbnails. Copy a PNG or JPEG while recording is enabled, or drag a PNG/JPEG file onto the shelf or right-edge tab. ClipNook also normalizes TIFF image data from the macOS clipboard to PNG when it fits the limit.
+
+A brief green outline on the right-edge tab confirms a recorded or restored copy. Click a thumbnail to copy its image. Drag it into an app that accepts images by drag and drop. Right-click a thumbnail to remove it. The shelf keeps the latest 16 distinct images locally, up to 1 MB each. Image files dropped directly onto the shelf leave the clipboard contents alone.
 
 ## Automatic categories
 

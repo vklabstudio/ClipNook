@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct Clip: Codable, Identifiable {
     var id = UUID()
@@ -106,6 +107,7 @@ enum ClipFilter: String, CaseIterable {
 final class History: ObservableObject {
     private let defaults: UserDefaults
     private let board: NSPasteboard
+    let imageShelf: ImageShelf
     private var observedCount: Int
     private let excludedTypes = Set([
         "org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType",
@@ -114,6 +116,7 @@ final class History: ObservableObject {
 
     @Published private(set) var clips: [Clip]
     @Published private var quickPreviewConsumed = false
+    @Published private(set) var lastCopyAt: TimeInterval = 0
 
     var quickPreview: Clip? { quickPreviewConsumed ? nil : clips.first }
     @Published var recording: Bool {
@@ -126,8 +129,10 @@ final class History: ObservableObject {
         didSet { defaults.set(edgeEnabled, forKey: "edgeEnabled") }
     }
 
-    init(board: NSPasteboard = .general, defaults: UserDefaults = .standard) {
+    init(board: NSPasteboard = .general, defaults: UserDefaults = .standard,
+         imageStorageURL: URL = ImageShelf.defaultStorageURL) {
         self.board = board
+        imageShelf = ImageShelf(storageURL: imageStorageURL)
         self.defaults = defaults
         observedCount = board.changeCount
         defaults.register(defaults: ["recording": true, "edgeEnabled": true])
@@ -144,7 +149,19 @@ final class History: ObservableObject {
         observedCount = count
         guard recording, let types = board.types,
               excludedTypes.isDisjoint(with: types.map(\.rawValue)),
-              types.contains(.string), !types.contains(.fileURL),
+              !types.contains(.fileURL) else { return }
+        let imageTypes: [UTType] = [.png, .jpeg, .tiff]
+        for type in imageTypes {
+            let pasteboardType = NSPasteboard.PasteboardType(type.identifier)
+            if types.contains(pasteboardType), let data = board.data(forType: pasteboardType),
+               let image = ShelfImage.make(from: data, allowTIFF: type == .tiff),
+               board.changeCount == count {
+                imageShelf.insert(image)
+                markCopy()
+                return
+            }
+        }
+        guard types.contains(.string),
               let value = board.string(forType: .string),
               value.utf8.count <= 65_536,
               !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -157,6 +174,11 @@ final class History: ObservableObject {
             clips.remove(at: index)
         }
         save()
+        markCopy()
+    }
+
+    private func markCopy() {
+        lastCopyAt = ProcessInfo.processInfo.systemUptime
     }
 
     func copy(_ clip: Clip) -> Bool {
@@ -169,7 +191,16 @@ final class History: ObservableObject {
             save()
         }
         quickPreviewConsumed = false
+        markCopy()
         return true
+    }
+
+    func copyImage(_ image: ShelfImage) -> Bool {
+        board.clearContents()
+        let success = board.setData(image.data, forType: .init(image.typeIdentifier))
+        observedCount = board.changeCount
+        if success { markCopy() }
+        return success
     }
 
     func copyQuickPreview(_ clip: Clip) -> Bool {
@@ -201,6 +232,7 @@ struct ClipboardView: View {
     let showAbout: () -> Void
     let close: () -> Void
     @State private var query = ""
+    @State private var showingImages = false
     @State private var filter = ClipFilter.all
     @State private var hovered: UUID?
     @State private var feedback = ""
@@ -222,6 +254,14 @@ struct ClipboardView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .labelStyle(.titleAndIcon)
                 Spacer(minLength: 0)
+                Button {
+                    showingImages.toggle()
+                } label: {
+                    Label(showingImages ? "History" : "Images", systemImage: showingImages ? "list.bullet" : "photo.on.rectangle")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 Menu {
                     Toggle("Record clipboard history", isOn: $history.recording)
                     Toggle("Open on right-edge hover", isOn: $history.edgeEnabled)
@@ -245,115 +285,120 @@ struct ClipboardView: View {
                     .accessibilityLabel("Close")
             }
 
-            HStack(spacing: 8) {
-                HStack(spacing: 7) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    TextField("Search clipboard", text: $query)
-                        .textFieldStyle(.plain)
-                    if !query.isEmpty {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Clear search")
-                    }
-                }
-                .padding(.horizontal, 9)
-                .frame(height: 30)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-
-                Menu {
-                    Picker("Filter", selection: $filter) {
-                        ForEach(ClipFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                } label: {
-                    Label(filter.rawValue, systemImage: "line.3.horizontal.decrease")
-                        .lineLimit(1)
-                        .frame(width: 90, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .frame(height: 30)
-                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("Filter: \(filter.rawValue)")
-            }
-
-            if results.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "clipboard").font(.title2)
-                    Text(history.clips.isEmpty ? "Clipboard history is empty" : "No matching clips")
-                        .font(.headline)
-                    if history.clips.isEmpty {
-                        Text(history.recording ? "Copy some text or a link to get started." : "Turn on recording in Settings to save new clips.")
-                            .font(.callout)
-                    }
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if showingImages {
+                ImageShelfView(shelf: history.imageShelf, copy: history.copyImage)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 5) {
-                        ForEach(results) { clip in
-                            HStack(spacing: 8) {
-                                Button {
-                                    if clip.category.sensitive {
-                                        sensitiveCopy = clip
-                                    } else {
-                                        feedback = history.copy(clip) ? "Copied" : "Copy failed"
-                                    }
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: clip.category.icon)
-                                            .frame(width: 18)
-                                            .foregroundStyle(.secondary)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(clip.category.rawValue)
-                                                .font(.caption.weight(.medium))
-                                                .foregroundStyle(clip.category.sensitive ? Color.orange : Color.secondary)
-                                            Text(clip.category.sensitive ? "••••••••" : String(clip.text.prefix(250)))
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.leading)
+                HStack(spacing: 8) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        TextField("Search clipboard", text: $query)
+                            .textFieldStyle(.plain)
+                        if !query.isEmpty {
+                            Button { query = "" } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear search")
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .frame(height: 30)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+
+                    Menu {
+                        Picker("Filter", selection: $filter) {
+                            ForEach(ClipFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: {
+                        Label(filter.rawValue, systemImage: "line.3.horizontal.decrease")
+                            .lineLimit(1)
+                            .frame(width: 90, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .frame(height: 30)
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityLabel("Filter: \(filter.rawValue)")
+                }
+
+                if results.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "clipboard").font(.title2)
+                        Text(history.clips.isEmpty ? "Clipboard history is empty" : "No matching clips")
+                            .font(.headline)
+                        if history.clips.isEmpty {
+                            Text(history.recording ? "Copy some text or a link to get started." : "Turn on recording in Settings to save new clips.")
+                                .font(.callout)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 5) {
+                            ForEach(results) { clip in
+                                HStack(spacing: 8) {
+                                    Button {
+                                        if clip.category.sensitive {
+                                            sensitiveCopy = clip
+                                        } else {
+                                            feedback = history.copy(clip) ? "Copied" : "Copy failed"
                                         }
-                                        .padding(.vertical, 5)
-                                        Spacer(minLength: 0)
-                                        Image(systemName: "doc.on.doc")
-                                            .frame(width: 18)
-                                            .opacity(hovered == clip.id ? 1 : 0)
-                                            .accessibilityHidden(true)
-                                    }
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help("Copy to clipboard")
-                                if !clip.category.sensitive {
-                                    Button { history.togglePin(clip) } label: {
-                                        Image(systemName: clip.pinned ? "pin.fill" : "pin")
-                                            .frame(width: 24, height: 32)
-                                            .contentShape(Rectangle())
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: clip.category.icon)
+                                                .frame(width: 18)
+                                                .foregroundStyle(.secondary)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(clip.category.rawValue)
+                                                    .font(.caption.weight(.medium))
+                                                    .foregroundStyle(clip.category.sensitive ? Color.orange : Color.secondary)
+                                                Text(clip.category.sensitive ? "••••••••" : String(clip.text.prefix(250)))
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                            }
+                                            .padding(.vertical, 5)
+                                            Spacer(minLength: 0)
+                                            Image(systemName: "doc.on.doc")
+                                                .frame(width: 18)
+                                                .opacity(hovered == clip.id ? 1 : 0)
+                                                .accessibilityHidden(true)
+                                        }
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel(clip.pinned ? "Unpin" : "Pin")
-                                } else {
-                                    Color.clear.frame(width: 24, height: 32)
-                                        .accessibilityHidden(true)
+                                    .help("Copy to clipboard")
+                                    if !clip.category.sensitive {
+                                        Button { history.togglePin(clip) } label: {
+                                            Image(systemName: clip.pinned ? "pin.fill" : "pin")
+                                                .frame(width: 24, height: 32)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(clip.pinned ? "Unpin" : "Pin")
+                                    } else {
+                                        Color.clear.frame(width: 24, height: 32)
+                                            .accessibilityHidden(true)
+                                    }
                                 }
-                            }
-                            .padding(.horizontal, 8)
-                            .background(hovered == clip.id ? Color.accentColor.opacity(0.13) : Color.secondary.opacity(0.08),
-                                        in: RoundedRectangle(cornerRadius: 8))
-                            .onHover { inside in
-                                if inside { hovered = clip.id }
-                                else if hovered == clip.id { hovered = nil }
+                                .padding(.horizontal, 8)
+                                .background(hovered == clip.id ? Color.accentColor.opacity(0.13) : Color.secondary.opacity(0.08),
+                                            in: RoundedRectangle(cornerRadius: 8))
+                                .onHover { inside in
+                                    if inside { hovered = clip.id }
+                                    else if hovered == clip.id { hovered = nil }
+                                }
                             }
                         }
                     }
                 }
+
             }
 
             Divider()
@@ -367,7 +412,9 @@ struct ClipboardView: View {
                     Text(history.recording ? "Recording" : "Paused")
                 }
                 Spacer()
-                Text(feedback.isEmpty ? "\(results.count) \(results.count == 1 ? "item" : "items")" : feedback)
+                if !showingImages {
+                    Text(feedback.isEmpty ? "\(results.count) \(results.count == 1 ? "item" : "items")" : feedback)
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -422,6 +469,7 @@ struct QuickCopyView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .onHover { hovering = $0 }
+        .modifier(CopyPulseGlow(lastCopyAt: history.lastCopyAt))
     }
 
     private func row(icon: String, text: String, copyable: Bool) -> some View {
@@ -779,16 +827,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tab.isOpaque = false
         tab.hasShadow = false
         tab.hidesOnDeactivate = false
-        tab.ignoresMouseEvents = true
-        tab.contentViewController = NSHostingController(rootView:
-            Image(systemName: "clipboard")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 32, height: 88)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                .opacity(0.62)
-                .accessibilityLabel("ClipNook edge handle")
-        )
+        tab.contentViewController = NSHostingController(rootView: ShelfEdgeHandle(history: history))
         handle = tab
         tab.orderFrontRegardless()
     }
