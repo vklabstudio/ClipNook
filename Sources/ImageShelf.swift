@@ -84,6 +84,8 @@ struct ShelfImage: Codable, Identifiable {
 
 final class ImageShelf: ObservableObject {
     static let dropTypes: [UTType] = [.fileURL, .png, .jpeg, .tiff]
+    static let pasteboardDropTypes = dropTypes.map { NSPasteboard.PasteboardType($0.identifier) }
+
     private static let capacity = 16
     private let storageURL: URL
     @Published private(set) var items: [ShelfImage]
@@ -137,6 +139,29 @@ final class ImageShelf: ObservableObject {
             }
         }
         return accepted
+    }
+
+    func acceptDrop(_ pasteboard: NSPasteboard) -> Bool {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self],
+                                          options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        var received = false
+        for url in urls.prefix(Self.capacity) {
+            if let item = Self.readImageFile(url) {
+                insert(item)
+                received = true
+            }
+        }
+        if received { return true }
+
+        for type in Self.dropTypes.dropFirst() {
+            if let data = pasteboard.data(forType: .init(type.identifier)),
+               let item = ShelfImage.make(from: data, allowTIFF: type == .tiff) {
+                insert(item)
+                return true
+            }
+        }
+        status = "Drop a PNG or JPEG up to 1 MB."
+        return false
     }
 
     private static func readImageFile(_ url: URL) -> ShelfImage? {
@@ -232,9 +257,50 @@ struct ImageShelfView: View {
     }
 }
 
+final class ShelfDropState: ObservableObject {
+    @Published var targeted = false
+}
+
+final class ShelfDropHostingView: NSHostingView<ShelfEdgeHandle> {
+    private let shelf: ImageShelf
+    private let dropState: ShelfDropState
+
+    convenience init(history: History) {
+        self.init(rootView: ShelfEdgeHandle(history: history, dropState: ShelfDropState()))
+    }
+
+    required init(rootView: ShelfEdgeHandle) {
+        shelf = rootView.history.imageShelf
+        dropState = rootView.dropState
+        super.init(rootView: rootView)
+        registerForDraggedTypes(ImageShelf.pasteboardDropTypes)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let accepts = sender.draggingSourceOperationMask.contains(.copy) &&
+            sender.draggingPasteboard.availableType(from: ImageShelf.pasteboardDropTypes) != nil
+        dropState.targeted = accepts
+        return accepts ? .copy : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropState.targeted = false
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dropState.targeted = false
+        return shelf.acceptDrop(sender.draggingPasteboard)
+    }
+}
+
 struct ShelfEdgeHandle: View {
     @ObservedObject var history: History
-    @State private var dropTargeted = false
+    @ObservedObject var dropState: ShelfDropState
+
+    private var dropTargeted: Bool { dropState.targeted }
 
     var body: some View {
         Image(systemName: dropTargeted ? "arrow.down.to.line" : "clipboard")
@@ -245,7 +311,6 @@ struct ShelfEdgeHandle: View {
             .opacity(dropTargeted ? 1 : 0.62)
             .contentShape(Rectangle())
             .accessibilityLabel("ClipNook edge handle")
-            .onDrop(of: ImageShelf.dropTypes, isTargeted: $dropTargeted, perform: history.imageShelf.acceptDrop)
             .modifier(CopyPulseGlow(lastCopyAt: history.lastCopyAt))
     }
 }

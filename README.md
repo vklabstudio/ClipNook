@@ -16,6 +16,12 @@ Click **Images** in the menu-bar popover to see image thumbnails. Copy a PNG or 
 
 A brief green outline on the right-edge tab confirms a recorded or restored copy. Click a thumbnail to copy its image. Drag it into an app that accepts images by drag and drop. Right-click a thumbnail to remove it. The shelf keeps the latest 16 distinct images locally, up to 1 MB each. Image files dropped directly onto the shelf leave the clipboard contents alone.
 
+### Image Shelf in use
+
+| Image Shelf | Right-edge copy confirmation |
+| --- | --- |
+| ![ClipNook Image Shelf with a copied PNG](docs/media/image-shelf.png) | ![ClipNook edge tab pulsing green after a copy](docs/media/copy-glow.gif) |
+
 ## Automatic categories
 
 ClipNook classifies clips on the Mac with local rules. It recognizes links, prompt-like instructions, common API token formats and credential labels. Unlabelled 6-, 8- and 12-digit strings are marked Possible passcode. Single tokens of at least eight characters with uppercase, lowercase, digits and punctuation or symbols are marked Possible password.

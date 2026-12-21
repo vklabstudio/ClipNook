@@ -827,7 +827,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tab.isOpaque = false
         tab.hasShadow = false
         tab.hidesOnDeactivate = false
-        tab.contentViewController = NSHostingController(rootView: ShelfEdgeHandle(history: history))
+        tab.contentView = ShelfDropHostingView(history: history)
         handle = tab
         tab.orderFrontRegardless()
     }
