@@ -1,25 +1,25 @@
-# SideClip
+# ClipNook
 
 A small native Swift clipboard history app for macOS 13 or later.
 
-Open SideClip.app and click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
+Move ClipNook.app into Applications, then reopen it at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
 
 Hover the faint clipboard tab on the right edge to preview only the newest recorded clip. Hover the preview to reveal Copy. Click the preview to copy and close it, then paste with ⌘V. The tab shows “No recent clip” until a new clip is recorded or you copy from the menu-bar history. Full history keeps the copied item. Moving away also dismisses the preview. For a sensitive clip, the preview shows a masked status and copying stays in the menu-bar history.
 
 Use search or the All, Text, Links, Prompts, Sensitive, and Pinned filters to find a clip. The settings menu controls recording and right-edge activation. Pausing skips new copies and preserves saved items. Clear History removes all saved clips, including pins.
 
-SideClip saves up to 100 unique plain-text clips on this Mac, including links. Pins are protected from automatic eviction. Each clip can contain up to 64 KiB of UTF-8 text. Images, files and formatting are outside this version. SideClip skips common sensitive and temporary clipboard markers. Sensitive text without those markers can still be recorded, so pause recording before copying it. macOS may ask for clipboard access.
+ClipNook saves up to 100 unique plain-text clips on this Mac, including links. Pins are protected from automatic eviction. Each clip can contain up to 64 KiB of UTF-8 text. Images, files and formatting are outside this version. ClipNook skips common sensitive and temporary clipboard markers. Sensitive text without those markers can still be recorded, so pause recording before copying it. macOS may ask for clipboard access.
 
 ## Automatic categories
 
-SideClip classifies clips on the Mac with local rules. It recognizes links, prompt-like instructions, common API token formats and credential labels. Unlabelled 6-, 8- and 12-digit strings are marked Possible passcode. Single tokens of at least eight characters with uppercase, lowercase, digits and punctuation or symbols are marked Possible password.
+ClipNook classifies clips on the Mac with local rules. It recognizes links, prompt-like instructions, common API token formats and credential labels. Unlabelled 6-, 8- and 12-digit strings are marked Possible passcode. Single tokens of at least eight characters with uppercase, lowercase, digits and punctuation or symbols are marked Possible password.
 
 Sensitive rows are masked, omitted from text search, and kept in memory until cleared, evicted or the app quits. Copying them asks for confirmation. On upgrade, existing clips are reclassified and sensitive matches are removed from the current saved history. These rules can flag ordinary IDs and miss passwords or tokens that use other formats.
 
 ## Menu-bar commands
 
-Right-click or Control-click the menu-bar icon for Settings, Check for Updates, About SideClip, and Quit SideClip. The local build reports that updates are unavailable until a release feed is configured. For distribution, set the Info.plist string `SideClipReleaseFeedURL` to the public GitHub repository’s latest-release API URL.
+Right-click or Control-click the menu-bar icon for Settings, Check for Updates, About ClipNook, and Quit ClipNook. The local build reports that updates are unavailable until a release feed is configured. For distribution, set the Info.plist string `ClipNookReleaseFeedURL` to the public GitHub repository’s latest-release API URL.
 
 ## Build locally
 
-Install the Xcode command-line tools and run `./build.sh`. The ad-hoc-signed app is written to `build/SideClip.app` for the Mac's current architecture. The project has no third-party dependencies.
+Install the Xcode command-line tools and run `./build.sh`. The ad-hoc-signed app is written to `build/ClipNook.app` for the Mac's current architecture. The project has no third-party dependencies.

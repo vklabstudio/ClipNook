@@ -2,11 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
     <key>CFBundleIdentifier</key><string>studio.vklab.sideclip</string>
-    <key>CFBundleName</key><string>SideClip</string>
-    <key>CFBundleExecutable</key><string>SideClip</string>
+    <key>CFBundleName</key><string>ClipNook</string>
+    <key>CFBundleDisplayName</key><string>ClipNook</string>
+    <key>CFBundleIconFile</key><string>ClipNook</string>
+    <key>CFBundleExecutable</key><string>ClipNook</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
 </dict></plist>

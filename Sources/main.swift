@@ -218,7 +218,7 @@ struct ClipboardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Label("SideClip", systemImage: "clipboard")
+                Label("ClipNook", systemImage: "clipboard")
                     .font(.system(size: 17, weight: .semibold))
                     .labelStyle(.titleAndIcon)
                 Spacer(minLength: 0)
@@ -228,8 +228,8 @@ struct ClipboardView: View {
                     Divider()
                     Button("Clear History…") { confirmClear = true }
                         .disabled(history.clips.isEmpty)
-                    Button("About SideClip", action: showAbout)
-                    Button("Quit SideClip") { NSApp.terminate(nil) }
+                    Button("About ClipNook", action: showAbout)
+                    Button("Quit ClipNook") { NSApp.terminate(nil) }
                 } label: {
                     Image(systemName: "gearshape").accessibilityLabel("Settings")
                 }
@@ -441,14 +441,14 @@ struct QuickCopyView: View {
     }
 }
 
-struct AboutSideClipView: View {
+struct AboutClipNookView: View {
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: "clipboard")
-                .font(.system(size: 34, weight: .medium))
-                .foregroundStyle(Color.accentColor)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 64, height: 64)
                 .accessibilityHidden(true)
-            Text("SideClip").font(.title.bold())
+            Text("ClipNook").font(.title.bold())
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
                 .foregroundStyle(.secondary)
             Divider().padding(.vertical, 4)
@@ -475,7 +475,7 @@ final class EdgePanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-struct SideClipSettings: View {
+struct ClipNookSettings: View {
     @ObservedObject var history: History
 
     var body: some View {
@@ -524,7 +524,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem = item
-        item.button?.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "SideClip")
+        let menuIcon = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "ClipNook")
+        menuIcon?.isTemplate = true
+        item.button?.image = menuIcon
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -536,11 +538,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentSize = ClipboardView.size
 
         refreshHandle()
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshHandle),
+        NotificationCenter.default.addObserver(self, selector: #selector(screenParametersChanged(_:)),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         let timer = Timer(timeInterval: 0.08, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
+        DispatchQueue.main.async { [weak self] in self?.showPopover() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -565,8 +568,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let actions: [(String, Selector, String)] = [
             ("Settings…", #selector(showSettings), ","),
             ("Check for Updates…", #selector(checkForUpdates), ""),
-            ("About SideClip", #selector(showAbout), ""),
-            ("Quit SideClip", #selector(quit), "q")
+            ("About ClipNook", #selector(showAbout), ""),
+            ("Quit ClipNook", #selector(quit), "q")
         ]
         for (title, action, shortcut) in actions {
             if action == #selector(quit) { menu.addItem(.separator()) }
@@ -583,9 +586,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 330, height: 115),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.title = "SideClip Settings"
+            window.title = "ClipNook Settings"
             window.isReleasedWhenClosed = false
-            window.contentViewController = NSHostingController(rootView: SideClipSettings(history: history))
+            window.contentViewController = NSHostingController(rootView: ClipNookSettings(history: history))
             window.center()
             settingsWindow = window
         }
@@ -595,7 +598,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func checkForUpdates() {
         guard !checkingForUpdates else { return }
-        guard let feed = Bundle.main.object(forInfoDictionaryKey: "SideClipReleaseFeedURL") as? String,
+        guard let feed = Bundle.main.object(forInfoDictionaryKey: "ClipNookReleaseFeedURL") as? String,
               let url = URL(string: feed), url.scheme == "https", url.host == "api.github.com" else {
             showUpdateMessage("Updates are unavailable", "This build has no GitHub release feed configured.")
             return
@@ -622,9 +625,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
                 if current.lexicographicallyPrecedes(latest) {
-                    self.showUpdateMessage("Update available", "SideClip \(release.tag_name) is available.", releaseURL: release.html_url)
+                    self.showUpdateMessage("Update available", "ClipNook \(release.tag_name) is available.", releaseURL: release.html_url)
                 } else {
-                    self.showUpdateMessage("You’re up to date", "SideClip is on the latest available version.")
+                    self.showUpdateMessage("You’re up to date", "ClipNook is on the latest available version.")
                 }
             }
         }.resume()
@@ -660,9 +663,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             styleMask: [.titled, .closable], backing: .buffered, defer: false
         )
         if aboutWindow == nil {
-            window.title = "About SideClip"
+            window.title = "About ClipNook"
             window.isReleasedWhenClosed = false
-            window.contentViewController = NSHostingController(rootView: AboutSideClipView())
+            window.contentViewController = NSHostingController(rootView: AboutClipNookView())
             window.center()
             aboutWindow = window
         }
@@ -676,7 +679,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
-    @objc private func refreshHandle() {
+    @objc private func screenParametersChanged(_ notification: Notification) {
+        panel?.orderOut(nil)
+        refreshHandle()
+    }
+
+    private func refreshHandle() {
         guard history.edgeEnabled, let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else {
             handle?.orderOut(nil)
             return
@@ -693,7 +701,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           backing: .buffered, defer: false)
         tab.level = .floating
         tab.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        tab.title = "SideClip edge tab"
+        tab.title = "ClipNook edge tab"
         tab.backgroundColor = .clear
         tab.isOpaque = false
         tab.hasShadow = false
@@ -706,7 +714,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .frame(width: 32, height: 88)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 .opacity(0.62)
-                .accessibilityLabel("SideClip edge handle")
+                .accessibilityLabel("ClipNook edge handle")
         )
         handle = tab
         tab.orderFrontRegardless()
@@ -766,7 +774,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             panel = EdgePanel(contentRect: NSRect(x: 0, y: 0, width: QuickCopyView.size.width, height: QuickCopyView.size.height),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.title = "SideClip Quick Copy"
+            panel.title = "ClipNook Quick Copy"
             panel.isFloatingPanel = true
             panel.level = .floating
             panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
