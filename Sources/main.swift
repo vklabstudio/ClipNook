@@ -358,8 +358,14 @@ struct ClipboardView: View {
 
             Divider()
             HStack {
-                Label(history.recording ? "Recording" : "Paused",
-                      systemImage: history.recording ? "circle.fill" : "pause.circle")
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(history.recording ? Color.green : Color.secondary.opacity(0.65))
+                        .frame(width: 7, height: 7)
+                        .shadow(color: history.recording ? .green.opacity(0.8) : .clear, radius: 4)
+                        .accessibilityHidden(true)
+                    Text(history.recording ? "Recording" : "Paused")
+                }
                 Spacer()
                 Text(feedback.isEmpty ? "\(results.count) \(results.count == 1 ? "item" : "items")" : feedback)
             }
@@ -472,7 +478,19 @@ final class QuickCopyHostingView: NSHostingView<QuickCopyView> {
 }
 
 final class EdgePanel: NSPanel {
+    var quickCopy: (() -> Bool)?
+
     override var canBecomeKey: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown,
+           let contentView,
+           contentView.bounds.contains(contentView.convert(event.locationInWindow, from: nil)),
+           quickCopy?() == true {
+            return
+        }
+        super.sendEvent(event)
+    }
 }
 
 struct ClipNookSettings: View {
@@ -588,7 +606,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showStatusMenu() {
-        guard let button = statusItem?.button else { return }
+        guard let statusItem, let button = statusItem.button else { return }
         popover.performClose(nil)
         panel?.orderOut(nil)
         let menu = NSMenu()
@@ -602,8 +620,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if action == #selector(quit) { menu.addItem(.separator()) }
             menu.addItem(withTitle: title, action: action, keyEquivalent: shortcut).target = self
         }
-        let bottom = button.isFlipped ? button.bounds.maxY : button.bounds.minY
-        menu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: bottom), in: button)
+        statusItem.menu = menu
+        button.performClick(nil)
+        statusItem.menu = nil
     }
 
     @objc private func quit() {
@@ -684,6 +703,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showAbout() {
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
         popover.performClose(nil)
         panel?.orderOut(nil)
         let window = aboutWindow ?? NSWindow(
@@ -694,8 +715,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "About ClipNook"
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: AboutClipNookView())
-            window.center()
             aboutWindow = window
+        }
+        if let visible = screen?.visibleFrame {
+            window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2,
+                                          y: visible.midY - window.frame.height / 2))
+        } else {
+            window.center()
         }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -771,7 +797,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 let left = edgeLeft ?? now
                 edgeLeft = left
-                if now - left >= 0.24 {
+                if now - left >= 0.55 {
                     panel.orderOut(nil)
                     edgeLeft = nil
                 }
@@ -813,6 +839,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.contentView = QuickCopyHostingView(rootView: QuickCopyView(history: history) { [weak panel] in
                 panel?.orderOut(nil)
             })
+            panel.quickCopy = { [weak self, weak panel] in
+                guard let self, let clip = self.history.quickPreview,
+                      self.history.copyQuickPreview(clip) else { return false }
+                panel?.orderOut(nil)
+                return true
+            }
             self.panel = panel
         }
         let size = panel.frame.size
