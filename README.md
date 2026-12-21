@@ -9,9 +9,15 @@ ClipNook is a local clipboard manager for macOS 13 or later. Find a past copy fr
 
 ## Getting started
 
-For v1.1, use the source archive on [GitHub Releases](https://github.com/vklabstudio/ClipNook/releases) or check out the `v1.1` tag, then follow [Build locally](#build-locally).
+**[Download ClipNook 1.1 for macOS](https://github.com/vklabstudio/ClipNook/releases/download/v1.1/ClipNook-v1.1-macOS-universal.zip)** (Apple Silicon and Intel, macOS 13+).
 
-Move the built ClipNook.app into Applications, then reopen it at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
+1. Unzip the download.
+2. Move ClipNook.app into Applications.
+3. Open ClipNook from Applications or Spotlight.
+
+The app is ad-hoc signed and has not been notarized by Apple. macOS may block first launch. See [Apple's guidance on opening downloaded apps](https://support.apple.com/en-us/102445). If you prefer to compile from the source, see [Build locally](#build-locally).
+
+Reopen ClipNook at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
 
 Hover the faint clipboard tab on the right edge to preview only the newest recorded clip. Hover the preview to reveal Copy. Click the preview to copy and close it, then paste with ⌘V. The tab shows “No recent clip” until a new clip is recorded or you copy from the menu-bar history. Full history keeps the copied item. Moving away or clicking anywhere outside the preview dismisses it. For a sensitive clip, the preview shows a masked status and copying stays in the menu-bar history.
 
