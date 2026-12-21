@@ -4,7 +4,7 @@ A small native Swift clipboard history app for macOS 13 or later.
 
 Move ClipNook.app into Applications, then reopen it at any time by searching for ClipNook in Spotlight. Click the clipboard icon in the menu bar for full history. Hover a history row to reveal its copy icon and click the row to restore the original text.
 
-Hover the faint clipboard tab on the right edge to preview only the newest recorded clip. Hover the preview to reveal Copy. Click the preview to copy and close it, then paste with ⌘V. The tab shows “No recent clip” until a new clip is recorded or you copy from the menu-bar history. Full history keeps the copied item. Moving away also dismisses the preview. For a sensitive clip, the preview shows a masked status and copying stays in the menu-bar history.
+Hover the faint clipboard tab on the right edge to preview only the newest recorded clip. Hover the preview to reveal Copy. Click the preview to copy and close it, then paste with ⌘V. The tab shows “No recent clip” until a new clip is recorded or you copy from the menu-bar history. Full history keeps the copied item. Moving away or clicking anywhere outside the preview dismisses it. For a sensitive clip, the preview shows a masked status and copying stays in the menu-bar history.
 
 Use search or the All, Text, Links, Prompts, Sensitive, and Pinned filters to find a clip. The settings menu controls recording and right-edge activation. Pausing skips new copies and preserves saved items. Clear History removes all saved clips, including pins.
 

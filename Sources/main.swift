@@ -515,6 +515,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: EdgePanel?
     private var handle: NSPanel?
     private var timer: Timer?
+    private var localClickMonitor: Any?
+    private var globalClickMonitor: Any?
     private var edgeEntered: TimeInterval?
     private var edgeArmed = true
     private var edgeLeft: TimeInterval?
@@ -543,7 +545,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 0.08, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
+        installOutsideClickMonitors()
         DispatchQueue.main.async { [weak self] in self?.showPopover() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        timer?.invalidate()
+        if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
+        if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
+    }
+
+    private func installOutsideClickMonitors() {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
+            self?.dismissQuickCopyIfOutside(point)
+            return event
+        }
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.dismissQuickCopyIfOutside(NSEvent.mouseLocation)
+        }
+    }
+
+    private func dismissQuickCopyIfOutside(_ point: NSPoint) {
+        guard let panel, panel.isVisible, !panel.frame.contains(point) else { return }
+        panel.orderOut(nil)
+        edgeLeft = nil
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -575,7 +602,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if action == #selector(quit) { menu.addItem(.separator()) }
             menu.addItem(withTitle: title, action: action, keyEquivalent: shortcut).target = self
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: button.bounds.minY), in: button)
+        let bottom = button.isFlipped ? button.bounds.maxY : button.bounds.minY
+        menu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: bottom), in: button)
     }
 
     @objc private func quit() {
