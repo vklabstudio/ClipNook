@@ -539,6 +539,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var edgeArmed = true
     private var edgeLeft: TimeInterval?
     private var lastClipboardPoll: TimeInterval = 0
+    private var pressedMouseButtons = NSEvent.pressedMouseButtons
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -801,6 +802,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let pointer = NSEvent.mouseLocation
+        let buttons = NSEvent.pressedMouseButtons
+        if buttons & ~pressedMouseButtons != 0 {
+            dismissWindowsOutside(pointer)
+        }
+        pressedMouseButtons = buttons
         guard history.edgeEnabled, let handle, handle.isVisible else {
             panel?.orderOut(nil)
             edgeEntered = nil
